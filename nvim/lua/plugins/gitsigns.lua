@@ -65,7 +65,13 @@ return {
                 end
 
                 -- Actions
-                map('n', '<leader><Space>', gitsigns.stage_hunk)
+                -- Refresh first: the gitdir watcher doesn't fire on /mnt/* (WSL), so the
+                -- cached index can be stale after staging/unstaging outside nvim.
+                map('n', '<leader><Space>', function()
+                    gitsigns.refresh(function()
+                        vim.schedule(function() gitsigns.stage_hunk() end)
+                    end)
+                end)
                 -- map('n', '<leader>gr', gitsigns.reset_hunk)
                 map('n', '<leader>gl', function()
                     gitsigns.toggle_linehl()
@@ -87,6 +93,12 @@ return {
                 -- map({ 'o', 'x' }, 'ih', ':<C-U>Gitsigns select_hunk<CR>')
                 -- map('n', '<leader>vw', gitsigns.toggle_linehl)
             end
+        })
+
+        -- Pick up index changes made by external tools (e.g. lazygit) on /mnt/* where
+        -- file watching doesn't work.
+        vim.api.nvim_create_autocmd({ 'FocusGained', 'TermLeave' }, {
+            callback = function() gitsigns.refresh() end,
         })
     end,
 }
