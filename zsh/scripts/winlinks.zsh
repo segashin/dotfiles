@@ -11,13 +11,17 @@ typeset -A _winlinks=(
 
 () {
   local bin_dir="$HOME/.local/bin" name src dest
+  local -a target
   [[ -d $bin_dir ]] || mkdir -p "$bin_dir" 2>/dev/null
+  zmodload -F zsh/stat b:zstat
 
   for name src in "${(@kv)_winlinks}"; do
     dest="$bin_dir/$name"
 
-    # Healthy: a symlink pointing at the expected, existing target
-    [[ -L $dest && -e $dest && $dest -ef $src ]] && continue
+    # Healthy: a symlink whose target text is the expected path. Reads the link
+    # itself only; stat-ing the target under /mnt/c would cost ~25ms per link.
+    [[ -L $dest ]] && zstat -L -A target +link -- "$dest" 2>/dev/null \
+      && [[ $target[1] == $src ]] && continue
 
     if [[ ! -e $src ]]; then
       print -u2 -P "%F{yellow}[winlinks]%f source missing: $src (cannot link $name)"
